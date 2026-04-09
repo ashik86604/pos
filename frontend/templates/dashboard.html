@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row align-items-center mb-5 mt-2">
+    <div class="col-md-8">
+        <h2 class="fw-bold text-dark mb-1">Welcome back, <span style="background: -webkit-linear-gradient(45deg, var(--primary-color), var(--secondary-color)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">{{ user.email.split('@')[0] }}</span>!</h2>
+        <p class="text-muted mb-0">Here's what's happening at your store.</p>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+        <a href="{{ url_for('billing.pos') }}" class="btn btn-primary px-4 shadow-sm"><i class="fa-solid fa-receipt me-2"></i>New Sale</a>
+    </div>
+</div>
+
+<div class="row g-4 mb-5">
+    {% if user.role == 'Admin' %}
+    <div class="col-md-4">
+        <div class="card stat-card h-100 p-4 shadow-lg" style="border-radius: 1.2rem;">
+            <h5><i class="fa-solid fa-box fa-sm me-2 opacity-75"></i>Total Inventory</h5>
+            <h2>{{ total_products }}</h2>
+            <div class="mt-4">
+                <a href="{{ url_for('inventory.list_products') }}" class="text-white text-decoration-none small text-opacity-75">Manage Products <i class="fa-solid fa-arrow-right ms-1"></i></a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    <div class="col-md-4">
+        <div class="card stat-card h-100 p-4 shadow-lg" style="background: linear-gradient(135deg, #10b981, #059669); border-radius: 1.2rem;">
+            <h5><i class="fa-solid fa-indian-rupee-sign fa-sm me-2 opacity-75"></i>Total Revenue</h5>
+            <h2>₹{{ total_sales }}</h2>
+            <div class="mt-4">
+                <span class="text-white small text-opacity-75">Lifetime earnings track</span>
+            </div>
+        </div>
+    </div>
+    <!-- Quick Actions Card -->
+    <div class="col-md-4">
+        <div class="card h-100 p-4 border-0 shadow-sm" style="border-radius: 1.2rem;">
+            <h5 class="text-dark fw-bold mb-3">Quick Links</h5>
+            <div class="d-flex flex-column gap-3 mt-2">
+                {% if user.role == 'Admin' %}
+                <a href="{{ url_for('procurement.list_procurements') }}" class="text-decoration-none text-muted quick-link"><i class="fa-solid fa-cart-arrow-down text-primary me-3 fs-5"></i>Record Procurement</a>
+                <hr class="m-0 opacity-25">
+                {% endif %}
+                <a href="{{ url_for('customers.list_customers') }}" class="text-decoration-none text-muted quick-link"><i class="fa-solid fa-user-plus text-primary me-3 fs-5"></i>Add Customer</a>
+                {% if user.role == 'Admin' %}
+                <hr class="m-0 opacity-25">
+                <a href="{{ url_for('suppliers.list_suppliers') }}" class="text-decoration-none text-muted quick-link"><i class="fa-solid fa-truck text-primary me-3 fs-5"></i>Supplier Network</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Section -->
+<div class="row g-4 mb-4">
+    <!-- Bar Chart -->
+    <div class="col-lg-8">
+        <div class="card p-4 border-0 shadow-sm h-100" style="border-radius: 1.2rem;">
+            <h5 class="fw-bold mb-4">Recent Sales Trend</h5>
+            <div style="position: relative; height:300px; width:100%">
+                <canvas id="salesChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <!-- Pie Chart -->
+    <div class="col-lg-4">
+        <div class="card p-4 border-0 shadow-sm h-100" style="border-radius: 1.2rem;">
+            <h5 class="fw-bold mb-4">Inventory by Category</h5>
+            <div style="position: relative; height:280px; width:100%">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.quick-link { transition: transform 0.2s, color 0.2s; display: flex; align-items: center; }
+.quick-link:hover { color: var(--primary-color) !important; transform: translateX(5px); }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Injecting data from Flask via Jinja to JS
+    const barLabels = {{ bar_labels | tojson }};
+    const barData = {{ bar_data | tojson }};
+    
+    if(barLabels.length > 0){
+        const ctxBar = document.getElementById('salesChart').getContext('2d');
+        new Chart(ctxBar, {
+            type: 'bar',
+            data: {
+                labels: barLabels,
+                datasets: [{
+                    label: 'Daily Revenue (₹)',
+                    data: barData,
+                    backgroundColor: 'rgba(99, 102, 241, 0.8)',
+                    borderRadius: 6,
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { borderDash: [2, 4], color: '#e2e8f0' }, border: { display:false } },
+                    x: { grid: { display: false }, border: { display:false } }
+                }
+            }
+        });
+    }
+
+    const pieLabels = {{ pie_labels | tojson }};
+    const pieData = {{ pie_data | tojson }};
+    
+    if(pieLabels.length > 0){
+        const ctxPie = document.getElementById('categoryChart').getContext('2d');
+        new Chart(ctxPie, {
+            type: 'doughnut',
+            data: {
+                labels: pieLabels,
+                datasets: [{
+                    data: pieData,
+                    backgroundColor: [
+                        '#6366f1', '#ec4899', '#10b981', '#f59e0b', '#8b5cf6', '#64748b'
+                    ],
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '65%',
+                plugins: {
+                    legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20 } }
+                }
+            }
+        });
+    }
+});
+</script>
+
+{% endblock %}

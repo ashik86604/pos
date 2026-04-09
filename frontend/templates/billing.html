@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row align-items-center mb-4">
+    <div class="col">
+        <h3 class="mb-0"><i class="fa-solid fa-receipt text-primary me-2"></i>Point of Sale (POS)</h3>
+        <p class="text-muted mt-1 mb-0">Add items, link a customer, and generate a bill instantly.</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Products List -->
+    <div class="col-lg-8">
+        <div class="card p-0 overflow-hidden mb-4 border-0 shadow-sm">
+            <div class="card-header bg-white py-3 border-bottom-0">
+                <h5 class="mb-0 fw-bold"><i class="fa-solid fa-list me-2 text-primary"></i>Available Products</h5>
+            </div>
+            <table class="table table-hover mb-0">
+                <thead class="bg-light text-muted">
+                    <tr>
+                        <th>Product</th>
+                        <th>Price (₹)</th>
+                        <th>Available Stock</th>
+                        <th style="width: 150px;">Quantity</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for product in products %}
+                    <tr>
+                        <td class="fw-medium">{{ product.name }}</td>
+                        <td>{{ product.price }}</td>
+                        <td>
+                            {% if product.stock > 0 %}
+                                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-3">{{ product.stock }} in stock</span>
+                            {% else %}
+                                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 rounded-pill px-3">Out of stock</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <input type="number" 
+                                   class="form-control form-control-sm pos-qty bg-light border-0 text-center" 
+                                   data-price="{{ product.price }}" 
+                                   data-id="{{ product.id }}"
+                                   min="0" 
+                                   max="{{ product.stock }}" 
+                                   value="0"
+                                   {% if product.stock <= 0 %}disabled{% endif %}>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="text-center text-muted py-5">
+                            <i class="fa-solid fa-box-open fs-2 mb-3"></i><br>
+                            No products available. Please add inventory first.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Bill Summary -->
+    <div class="col-lg-4">
+        <div class="card p-4 border-primary border-2 sticky-top shadow-lg" style="top: 100px;">
+            <h4 class="mb-4 fw-bold">Checkout Summary</h4>
+            
+            <form action="{{ url_for('billing.pos') }}" method="POST" id="bill-form">
+                
+                <div class="mb-4 bg-light p-3 rounded-3">
+                    <label class="form-label text-muted small fw-bold mb-1">Customer (Optional)</label>
+                    <select class="form-select border-0 shadow-sm mb-3" name="customer_id">
+                        <option value="">Walk-in Customer</option>
+                        {% for customer in customers %}
+                            <option value="{{ customer.id }}">{{ customer.name }} ({{ customer.phone }})</option>
+                        {% endfor %}
+                    </select>
+
+                    <div class="form-check form-switch mt-2">
+                        <input class="form-check-input" type="checkbox" id="sendEmailToggle" name="send_email">
+                        <label class="form-check-label small text-muted" for="sendEmailToggle">Send invoice via Email</label>
+                    </div>
+                </div>
+                
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Subtotal</span>
+                    <span class="fw-medium" id="pos-subtotal-display">₹0.00</span>
+                </div>
+                
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="text-muted d-flex align-items-center">
+                        GST % <input type="number" name="gst_rate" id="gst_rate" value="18" class="form-control form-control-sm ms-2 p-1 text-center border-0 bg-light shadow-sm" style="width: 50px;" min="0" max="100">
+                    </span>
+                    <span class="fw-medium text-danger" id="pos-gst-amount-display">₹0.00</span>
+                </div>
+                
+                <hr class="opacity-25">
+                
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h5 class="mb-0 fw-bold">Grand Total</h5>
+                    <h2 class="text-primary fw-bold mb-0" id="pos-total-display">₹0.00</h2>
+                </div>
+                
+                <button type="submit" class="btn btn-primary w-100 py-3 fs-5 shadow" id="checkout-btn">
+                    <i class="fa-solid fa-check-circle me-2"></i>Generate Bill
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Build hidden payloads on submit
+    document.getElementById('bill-form').addEventListener('submit', function(e) {
+        const qtyInputs = document.querySelectorAll('.pos-qty');
+        let totalQty = 0;
+        
+        // Remove any existing hidden inputs matching 'product_ids' and 'quantities' in case of form resubmit
+        document.querySelectorAll('input[name="product_ids"]').forEach(e => e.remove());
+        document.querySelectorAll('input[name="quantities"]').forEach(e => e.remove());
+
+        qtyInputs.forEach(input => {
+            const qty = parseInt(input.value) || 0;
+            if (qty > 0) {
+                totalQty += qty;
+                
+                const idInput = document.createElement('input');
+                idInput.type = 'hidden';
+                idInput.name = 'product_ids';
+                idInput.value = input.dataset.id;
+                
+                const qInput = document.createElement('input');
+                qInput.type = 'hidden';
+                qInput.name = 'quantities';
+                qInput.value = qty;
+                
+                this.appendChild(idInput);
+                this.appendChild(qInput);
+            }
+        });
+        
+        if (totalQty === 0) {
+            e.preventDefault();
+            alert('Please add at least one item to the cart to generate a bill.');
+        }
+    });
+</script>
+{% endblock %}
